@@ -224,16 +224,36 @@
     return { act: () => ids[at], file, wake, show: id => { const i = ids.indexOf(id); if (i >= 0 && i !== at) pick(i, true); } };
   })();
 
-  // ---- البودكاست: الموجة تتنفس مع السكرول
-  const wave = $('wave'), pods = $$('.pc button', wave); let waving = false;
-  new IntersectionObserver(e => { waving = e[0].isIntersecting; wave.classList.toggle('in', waving); }).observe(wave);
-  const swell = () => { const r = wave.getBoundingClientRect(), p = (innerHeight - r.top) / (innerHeight + r.height); pods.forEach((b, i) => b.style.setProperty('--s', (.97 + .07 * Math.sin(p * 9 - i * 1.15)).toFixed(3))); };
-
-  // ---- الفيلم: الشاشة تكبر كلما اقتربنا منها
-  const cine = $('cine'), film = cine.firstElementChild; let cining = false;
-  const grow = () => { const p = clamp((innerHeight - cine.getBoundingClientRect().top) / (innerHeight * .82)); film.style.setProperty('--s', (.8 + .2 * (1 - (1 - p) ** 2)).toFixed(4)); };
-  new IntersectionObserver(e => { cining = e[0].isIntersecting; if (cining && moving) grow(); }).observe(cine); if (moving) film.style.setProperty('--s', '.8');
-  onMotion.push(() => { if (moving) grow(); else film.style.removeProperty('--s'); });
+  // ---- البودكاست: الحلقة شريط واحد، المقص يمر عليه، وكل جزء يكبر ويبقى ريل
+  (() => {
+    const wave = $('wave'), blade = $('blade'), li = $$('li:not(.blade)', wave), n = li.length; let mode = 'reel', G = null, bag = [], cuts = 0;
+    const wait = (f, t) => bag.push(setTimeout(f, t)), clear = () => { bag.forEach(clearTimeout); bag = []; blade.getAnimations().forEach(a => a.cancel()); };
+    let runs = [], shift = 0;
+    const measure = () => { const b = li[0], w = b.offsetWidth, h = b.offsetHeight, L = Math.min(...li.map(e => e.offsetLeft)), R = Math.max(...li.map(e => e.offsetLeft + e.offsetWidth)), far = li[n - 1].offsetTop > b.offsetTop, gap = far ? 12 : Math.min(16, (R - L) * .012), pw = far ? w * .74 : (R - L - gap * (n - 1)) / n, k = pw / w; G = { w, h, gap, pw, k, far, half: .21 * h * k, mid: (L + R) / 2, y: b.offsetTop + Math.min(h / 2, innerHeight * .3) }; G.len = pw * n + gap * (n - 1) / 2; };
+    const place = () => li.forEach((e, i) => {
+      const x = G.mid + G.pw * (n / 2 - i - .5) + cuts * G.gap / 2 - Math.min(i, cuts) * G.gap + shift, p = e.firstElementChild.style, r = 16 / G.k + 'px';
+      p.setProperty('--x', (x - e.offsetLeft - e.offsetWidth / 2).toFixed(1) + 'px'); p.setProperty('--y', (G.y - e.offsetTop - G.h / 2 - .16 * G.h * G.k).toFixed(1) + 'px'); p.setProperty('--k', G.k.toFixed(4));
+      p.setProperty('--rb', i <= cuts ? r : '0px'); p.setProperty('--ra', i === n - 1 || i < cuts ? r : '0px');
+    });
+    const arm = () => { clear(); runs.forEach(a => a.cancel()); runs = []; wave.classList.remove('live', 'done'); mode = 'strip'; cuts = 0; measure(); shift = G.far ? -G.pw * n / 2 + G.w * .5 : 0; li.forEach(e => e.classList.add('st')); place(); };
+    const rest = () => { clear(); runs.forEach(a => a.cancel()); runs = []; mode = 'reel'; wave.classList.remove('live'); wave.classList.add('done'); li.forEach(e => e.classList.remove('st')); };
+    const play = () => {
+      if (mode !== 'strip') return; mode = 'cut'; void wave.offsetWidth; wave.classList.add('live');
+      const D = G.far ? 2900 : 2300, t0 = 700, x1 = G.mid + G.pw * n / 2 + 4 + shift, go = G.len + 8, x2 = G.far ? x1 : x1 - go; blade.style.top = G.y - G.half - 16 + 'px'; blade.style.height = G.half * 2 + 90 * G.k + 'px';
+      const bl = [[x1, 0, 0], [x1, 1, .08], [x2, 1, .92], [x2, 0, 1]].map(([x, o, f]) => ({ transform: `translateX(${x}px)`, opacity: o, offset: f })); blade.animate(bl, { duration: D, delay: t0 - 200, fill: 'both' });
+      if (G.far) runs = li.map(e => e.animate([0, 0, go, go].map((x, k) => ({ transform: `translateX(${x}px)`, offset: [0, .08, .92, 1][k] })), { duration: D, delay: t0 - 200, fill: 'both' }));
+      const at = i => t0 - 200 + D * (.08 + .84 * (4 + G.pw * (i + 1) + i * G.gap / 2) / go);
+      for (let i = 0; i < n - 1; i++) wait(() => { cuts = i + 1; place(); blade.classList.remove('snip'); void blade.offsetWidth; blade.classList.add('snip'); }, at(i));
+      const end = t0 - 200 + D + 260;
+      if (G.far) wait(() => { wave.classList.remove('live'); shift += go; place(); runs.forEach(a => a.cancel()); runs = []; void wave.offsetWidth; wave.classList.add('live'); }, end - 30);
+      li.forEach((e, i) => wait(() => e.classList.remove('st'), end + i * 110)); wait(rest, end + n * 110 + 1350);
+    };
+    const box = () => { const r = li[0].getBoundingClientRect(); return r; };
+    let seen = false, near3 = false; const look = () => { const r = wave.getBoundingClientRect(); if (!near3 && r.top < innerHeight * 3) { near3 = true; $$('img', wave).forEach(m => { m.loading = 'eager'; }); } const inn = r.bottom > 0 && r.top < innerHeight; if (inn !== seen) { seen = inn; wave.classList.toggle('in', inn); } if (!moving) return; if (!inn) { if (mode !== 'strip') arm(); } else if (mode === 'strip' && box().top + Math.min(G.h / 2, innerHeight * .3) < innerHeight * .68 && r.bottom > innerHeight * .3) play(); };
+    if (moving) arm(); else rest(); addEventListener('scroll', look, { passive: true }); look();
+    let ww = innerWidth; addEventListener('resize', () => { if (innerWidth === ww) return; ww = innerWidth; if (mode === 'strip') { measure(); place(); } else rest(); }); onMotion.push(() => { if (!moving) rest(); });
+    addEventListener('load', () => { if (mode === 'strip') { measure(); place(); } });
+  })();
 
   // ---- الكروت: تميل ناحية الماوس مثل قطعة إزاز، واللمعة تتبعه
   const tilt = (el, k) => {
@@ -246,7 +266,7 @@
     }, { passive: true });
     el.addEventListener('pointerleave', out); el.addEventListener('click', out);
   };
-  $$('.pc .card,.trio .card').forEach(e => tilt(e, 13)); tilt(film, 5); tilt($('mon'), 6);
+  $$('.pc .card,.trio .card').forEach(e => tilt(e, 13)); tilt($('me'), 9); tilt($('mon'), 6);
 
   // ---- عنّي: الجملة تضيء كلمة كلمة
   const say = $('say'), bits = [...say.querySelectorAll('.w,.pill')];
@@ -260,7 +280,7 @@
   const soon = new IntersectionObserver(e => {
     if (!e[0].isIntersecting) return; soon.disconnect(); if (light) return; if (!window.Seal) return plainSeal();
     tape.forEach(im => { im.loading = 'eager'; });
-    try { seal = Seal({ canvas: $('gs'), win, paths: $$('#i-logo path').map(p => p.getAttribute('d')), clips: tape.map(im => ({ img: im, gif: new URL(`gif/${im.dataset.id}.gif`, location.href).href, r: im.dataset.id === 'omar' ? 2.4 : im.width / im.height })), still, quiet: light, onReady: () => foot.classList.add('poured'), onFail: plainSeal }); if (seal) seal.pause(!moving || held); } catch (err) { console.warn(err); plainSeal(); }
+    try { seal = Seal({ canvas: $('gs'), win, paths: $$('#i-logo path').map(p => p.getAttribute('d')), clips: tape.map(im => ({ img: im, gif: new URL(`gif/${im.dataset.id}.gif`, location.href).href, r: im.width / im.height })), still, quiet: light, onReady: () => foot.classList.add('poured'), onFail: plainSeal }); if (seal) seal.pause(!moving || held); } catch (err) { console.warn(err); plainSeal(); }
   }, { rootMargin: '900px 0px' }); soon.observe($('seal'));
   onMotion.push(() => seal && seal.pause(!moving || held));
   foot.addEventListener('pointermove', e => { if (seal && moving && e.pointerType === 'mouse') seal.point(e.clientX, e.clientY, true); }, { passive: true });
@@ -269,6 +289,16 @@
   // ---- الشريط السفلي: الخانات تكبر تحت الماوس وتزيح جيرانها، والكبسولة تسيل من قسم لقسم
   const dock = $('dock'), bar = dock.querySelector('.bar'), drop = dock.querySelector('.drop'), links = $$('[data-to]', dock), cells = $$('a,button', dock);
   let here = '', bound = '', boundT = 0, cell = [], order = [], dockW = 1, mx = null, px = 0, hand = null; const P = { x: 0, w: 0, vx: 0, vw: 0, up: 0, set: false };
+  // الجزيرة: مفتوحة في أول الصفحة، وتلمّ نفسها مع النزول. الماوس أو اللمس يفتحها
+  const phone = matchMedia('(max-width:1020px)'); let small = false, wide = false, mt = 0, ot = 0;
+  const size = () => { dock.classList.add('sizing'); const c = dock.className; dock.classList.remove('mini', 'open'); links.forEach(l => { l.style.transition = 'none'; l.style.removeProperty('--lw'); }); const w = links.map(l => l.offsetWidth + 1); links.forEach((l, i) => l.style.setProperty('--lw', w[i] + 'px')); dock.className = c; void dock.offsetWidth; links.forEach(l => { l.style.transition = ''; }); dock.classList.remove('sizing'); };
+  const shape = () => {
+    const mini = (small || phone.matches) && !wide, sheet = wide && phone.matches; if (dock.classList.contains('mini') === mini && dock.classList.contains('open') === sheet) return;
+    const a = bar.getBoundingClientRect(); dock.classList.add('morph'); clearTimeout(mt); mt = setTimeout(() => dock.classList.remove('morph'), 900); mx = null; hand = null; cells.forEach((c, i) => { c.style.transform = ''; c.style.setProperty('--i', i); }); bar.style.transform = '';
+    dock.classList.toggle('mini', mini); dock.classList.toggle('open', sheet); lay(); mark();
+    if (sheet && moving) { const b = bar.getBoundingClientRect(); bar.animate({ transform: [`translateY(${(a.top + a.height / 2 - b.top - b.height / 2).toFixed(1)}px) scale(${(a.width / b.width).toFixed(3)},${(a.height / b.height).toFixed(3)})`, 'none'] }, { duration: 700, easing: SP }); }
+  };
+  const unfold = v => { clearTimeout(ot); wide = v; shape(); };
   const lay = () => { dockW = dock.offsetWidth; cell = cells.filter(el => el.offsetWidth).map(el => ({ el, l: el.offsetLeft, w: el.offsetWidth, s: 1, v: 0, x: 0 })); order = cell.map((c, i) => i).sort((a, b) => cell[a].l - cell[b].l); };
   const spot = () => cell.find(c => c.el.dataset.to && c.el.dataset.to === (hand && hand.to || bound || here));
   const dockJob = dt => {
@@ -289,21 +319,25 @@
     return !calm;
   };
   const dockGo = () => { if (moving) run(dockJob); else { mx = null; hand = null; cell.forEach(c => { c.s = 1; c.v = 0; }); P.set = false; dockJob(0); } };
-  const mark = () => { const a = links.find(l => l.offsetWidth && l.dataset.to === (bound || here)); links.forEach(l => { l.classList.toggle('on', l === a); if (l === a) l.setAttribute('aria-current', 'true'); else l.removeAttribute('aria-current'); }); dock.classList.toggle('at', !!a); dockGo(); };
+  const mark = () => { const a = links.find(l => l.dataset.to === (bound || here)); links.forEach(l => { l.classList.toggle('on', l === a); if (l === a) l.setAttribute('aria-current', 'true'); else l.removeAttribute('aria-current'); }); dock.classList.toggle('at', !!a); dockGo(); };
   const free = () => { if (bound) { bound = ''; mark(); } };
-  dock.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; if (hand && hand.moved) { e.preventDefault(); return; } bound = a.dataset.to || 'hero'; mark(); clearTimeout(boundT); boundT = setTimeout(free, 900); });
-  dock.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || !moving) return; mx = px = e.clientX - dock.getBoundingClientRect().left; run(dockJob); }, { passive: true });
+  dock.addEventListener('click', e => { if (!dock.classList.contains('mini')) return; e.preventDefault(); e.stopImmediatePropagation(); unfold(true); }, true);
+  dock.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !phone.matches) unfold(true); }); dock.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !phone.matches) { clearTimeout(ot); ot = setTimeout(() => unfold(false), 320); } });
+  dock.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) unfold(true); }); dock.addEventListener('focusout', e => { if (!dock.contains(e.relatedTarget) && !dock.matches(':hover')) unfold(false); });
+  addEventListener('pointerdown', e => { if (wide && !dock.contains(e.target)) unfold(false); }); addEventListener('keydown', e => { if (e.key === 'Escape' && wide) unfold(false); });
+  dock.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; if (hand && hand.moved) { e.preventDefault(); return; } bound = a.dataset.to || 'hero'; mark(); if (phone.matches) unfold(false); clearTimeout(boundT); boundT = setTimeout(free, 900); });
+  dock.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || !moving || phone.matches || dock.classList.contains('morph')) return; mx = px = e.clientX - dock.getBoundingClientRect().left; run(dockJob); }, { passive: true });
   dock.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && mx !== null) { mx = null; run(dockJob); } });
   // باللمس: نسحب الكبسولة بالإصبع، والقسم الذي نتركها عليه يفتح
   const close = x => cell.filter(c => c.el.dataset.to).reduce((a, c) => Math.abs(c.l + c.w / 2 - x) < Math.abs(a.l + a.w / 2 - x) ? c : a);
-  dock.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || !moving) return; hand = { id: e.pointerId, x: e.clientX, moved: false, to: '' }; const b = hand; setTimeout(() => { if (hand === b && !b.moved) hand = null; }, 420); });
+  dock.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || !moving || phone.matches || dock.classList.contains('mini')) return; hand = { id: e.pointerId, x: e.clientX, moved: false, to: '' }; const b = hand; setTimeout(() => { if (hand === b && !b.moved) hand = null; }, 420); });
   dock.addEventListener('pointermove', e => { if (!hand || e.pointerId !== hand.id) return; if (!hand.moved && Math.abs(e.clientX - hand.x) < 9) return; hand.moved = true; mx = px = e.clientX - dock.getBoundingClientRect().left; hand.to = close(mx).el.dataset.to; dock.classList.add('at'); run(dockJob); });
   const drop1 = e => { if (!hand || e.pointerId !== hand.id) return; const { moved, to } = hand; mx = null; if (moved) { hand = null; if (to && e.type === 'pointerup') links.find(l => l.dataset.to === to).click(); else mark(); } else setTimeout(() => { hand = null; }, 0); };
   dock.addEventListener('pointerup', drop1); dock.addEventListener('pointercancel', drop1);
-  const glowOf = { intro: () => 'omar', reels: () => wall.act(), ads: () => ads.act(), podcast: () => 'pod-injector', films: () => 'omar', about: () => 'ecu-pro-v2' };
+  const glowOf = { intro: () => 'ecu-fix', reels: () => wall.act(), ads: () => ads.act(), podcast: () => 'pod-injector', films: () => 'ecu-cartoon', about: () => 'khabta' };
   const parts = $$('main > section, .foot'), inMid = new Set();
   const mid = new IntersectionObserver(es => { es.forEach(e => inMid[e.isIntersecting ? 'add' : 'delete'](e.target)); const s = parts.filter(p => inMid.has(p)).pop(), id = s ? s.id || 'foot' : here; if (id !== here) { here = id; mark(); if (glowOf[here]) tint(glowOf[here]()); } }, { rootMargin: '-50% 0px -49.9% 0px' });
-  parts.forEach(s => mid.observe(s)); new ResizeObserver(() => { lay(); P.set = false; mark(); }).observe(dock); lay();
+  parts.forEach(s => mid.observe(s)); new ResizeObserver(() => { lay(); P.set = false; mark(); }).observe(dock); size(); shape(); lay(); { let w0 = innerWidth; addEventListener('resize', () => { if (innerWidth === w0) return; w0 = innerWidth; size(); shape(); lay(); mark(); }); }
 
   let sy = scrollY, st = 0, idle = 0;
   const onScroll = () => {
@@ -311,11 +345,12 @@
     const o = clamp(1 - p * 2.4); role.style.opacity = o; cta.style.opacity = o; cta.style.visibility = o ? '' : 'hidden';
     // آخر الواجهة يذوب في إضاءة الصفحة بدون خط فاصل
     const f = y / innerHeight, end = Math.max((hero.offsetHeight - innerHeight) / innerHeight, .7); stage.style.opacity = f > end - .13 ? clamp((end - f) / .13) : ''; root.classList.toggle('lit', f > end * .7);
-    if (waving && moving) swell(); if (cining && moving) grow(); intro.grow(); read(); if (bound) { clearTimeout(boundT); boundT = setTimeout(free, 170); }
+    dock.style.setProperty('--p', clamp(y / Math.max(1, root.scrollHeight - innerHeight)).toFixed(4)); if ((y > innerHeight * .3) !== small) { small = !small; shape(); } if (wide && phone.matches && Math.abs(y - sy) > 3 && !bound) unfold(false);
+    intro.grow(); read(); if (bound) { clearTimeout(boundT); boundT = setTimeout(free, 170); }
     if (moving) { push += (clamp(Math.abs(y - sy) / dt / 3.2) * .85 - push) * .35; slogans.forEach(o => { if (o.vis && o.on) run(o.job); }); clearTimeout(idle); idle = setTimeout(() => { push = 0; slogans.forEach(o => { if (o.on) run(o.job); }); }, 90); }
     sy = y; st = t;
   };
-  addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll); onScroll(); swell();
+  addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll); onScroll();
 
   // ---- نافذة العرض: العمل يكبر من مكانه في الصفحة، ويرجع إلى مكانه عند الإغلاق
   const lb = $('lb'), img = $('lb-img'), ring = lb.querySelector('.ring circle'), frame = $('lb-f'), pane = $('lb-w'), veil = $('lb-k'), back = $('lb-bg');

@@ -63,28 +63,98 @@
   const heroP = () => { const h = hero.offsetHeight - innerHeight; return h > 20 ? clamp(scrollY / h) : 0; };
   if (light) flat(); else { start(); setTimeout(() => { if (!root.classList.contains('live')) flat(); }, 4500); }
   onMotion.push(() => H && H.pause(!moving));
-  const warm = () => setTimeout(() => { if (!next.length) ahead(`gif/${works[0].id}.gif`); }, 450); if (ph.complete) warm(); else ph.addEventListener('load', warm, { once: true });
+  // بعد صورة الواجهة: لقطة الفيديو التعريفي، ثم أول ريل
+  const warm = () => setTimeout(() => intro.warm(() => { if (!next.length) ahead(`gif/${works[0].id}.gif`); }), 450); if (ph.complete) warm(); else ph.addEventListener('load', warm, { once: true });
   cta.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') ahead(src(works[0])); });
   hero.addEventListener('pointermove', e => H && moving && H.point(e.clientX, e.clientY, true), { passive: true });
   for (const n of ['pointerleave', 'pointerup', 'pointercancel']) hero.addEventListener(n, e => { if (H && (n === 'pointerleave' || e.pointerType !== 'mouse')) H.point(e.clientX, e.clientY, false); });
 
-  // ---- العناوين: الكلمات تظهر واحدة واحدة، ثم الكشيدة تتمدد مثل الزنبرك، وتتمدد أكثر مع سرعة السكرول
+  // ---- الاسلوجنات: كل كلمة تتخن وتنوّر لحظة نطقها ثم ترجع لوزنها، والكشيدة تتمدد مثل الزنبرك ومع سرعة السكرول، والوزن يتبع الماوس
   const abs = d => { let x = 0, y = 0, sx = 0, sy = 0; const o = []; for (const m of d.matchAll(/([mlhvcz])([^mlhvcz]*)/g)) { const n = (m[2].match(/-?\d+/g) || []).map(Number); if (m[1] === 'm') { x += n[0]; y += n[1]; sx = x; sy = y; o.push(['M', x, y]); } else if (m[1] === 'l') { x += n[0]; y += n[1]; o.push(['L', x, y]); } else if (m[1] === 'h') { x += n[0]; o.push(['L', x, y]); } else if (m[1] === 'v') { y += n[0]; o.push(['L', x, y]); } else if (m[1] === 'c') { o.push(['C', ...n.map((v, i) => v + (i % 2 ? y : x))]); x += n[4]; y += n[5]; } else { o.push(['Z']); x = sx; y = sy; } } return o; };
-  const heads = $$('.hd').map(h => { const g = h.querySelector('.big'), p = g.querySelector('path'), [a, b] = g.dataset.k.split(' ').map(Number); return { h, p, lg: g.querySelector('linearGradient'), W: +g.getAttribute('viewBox').split(' ')[2], seg: abs(p.getAttribute('d')), a, b, L: b - a, s: 0, v: 0, lead: 0, hot: 0, on: false, vis: false }; });
-  const shine = o => { const r = o.h.getBoundingClientRect(), p = clamp((innerHeight - r.top) / (innerHeight + r.height)); o.lg.setAttribute('gradientTransform', `translate(${Math.round(o.W * (1.6 - 1.75 * p + 1.5 * o.lead) - 260)} 0)`); };
-  const bend = o => { const { a, b, L } = o, s = Math.max(o.s, -.9 * L), q = 1 + s / L; o.p.setAttribute('d', o.seg.map(c => c[0] + c.slice(1).map((v, i) => i % 2 ? v : Math.round(v >= b ? v : v <= a ? v - s : b - (b - v) * q)).join(' ')).join('')); };
-  let push = 0;
-  heads.forEach(o => {
-    o.job = dt => { const aim = o.L * (o.hot * 1.1 + push); o.v += ((aim - o.s) * 84 - o.v * 11.5) * dt; o.s += o.v * dt; o.lead *= Math.exp(-dt * 1.9); const done = Math.abs(aim - o.s) < 1.2 && Math.abs(o.v) < 6 && o.lead < .004; if (done) { o.s = aim; o.v = 0; o.lead = 0; } bend(o); shine(o); return !done; };
-    shine(o);
-    o.h.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && moving) { o.hot = 1; run(o.job); } });
-    o.h.addEventListener('pointerleave', () => { if (o.hot) { o.hot = 0; run(o.job); } });
+  const MORPH = JSON.parse($('morph').textContent); let push = 0, mi = 0;
+  const slogans = $$('.sl').map(svg => {
+    const [, , W, H] = svg.getAttribute('viewBox').split(' ').map(Number), box = svg.parentNode, words = [];
+    const rows = $$('g', svg).map((g, r) => ({ y: +g.getAttribute('transform').match(/(\d+)\)/)[1], w: $$('path', g).map(p => {
+      const [q, a, k, heavy] = MORPH[mi++], seg = abs(p.getAttribute('d')), d = q.match(/-?\d+/g), A = [], D = []; let i = 0, x = 0, y = 0;
+      seg.forEach(s => s.slice(1).forEach((v, j) => { A.push(v); if (j % 2) D.push(y += +d[i++]); else D.push(x += +d[i++]); }));
+      const w = { p, a, k, heavy, A, D, cmd: seg.map(s => s[0]), x: parseFloat(p.getAttribute('transform').slice(10)), at: words.length * .12 + r * .1, L: k ? k[1] - k[0] : 0, cx: 0 }; words.push(w); return w;
+    }) })), gap = rows[0].w[0].x - rows[0].w[1].x - rows[0].w[1].a[0], o = { box, vis: false, on: false, t: 0, end: words[words.length - 1].at + .3 };
+    // b = الوزن: 0 خفيف و1 تقيل، s = تمدد الكشيدة، see = الظهور، heat = الذهبي
+    const calm = () => { o.t = 99; words.forEach(w => { w.b = w.heavy; w.v = w.s = w.sv = w.heat = w.hot = 0; w.see = 1; }); };
+    const shape = (w, m) => {
+      const s = w.s, a = w.k ? w.k[0] + (w.k[2] - w.k[0]) * m : 0, b = w.k ? w.k[1] + (w.k[3] - w.k[1]) * m : 0, z = 1 + s / (b - a || 1); let d = '', i = 0;
+      for (const c of w.cmd) { d += c; if (c === 'Z') continue; for (let n = c === 'C' ? 6 : 2, j = 0; j < n; j++, i++) { let v = w.A[i] + w.D[i] * m; if (s && !(j % 2)) v = v >= b ? v : v <= a ? v - s : b - (b - v) * z; d += (j ? ' ' : '') + Math.round(v); } }
+      w.p.setAttribute('d', d);
+    };
+    const draw = () => rows.forEach(r => { let X = W; r.w.forEach(w => {
+      const m = Math.abs(w.b - w.heavy), g = w.heavy ? 1 - w.b : w.b, a = w.a[0] + (w.a[1] - w.a[0]) * g; if (w.m0 !== g || w.s0 !== w.s) { w.m0 = g; w.s0 = w.s; shape(w, g); }
+      w.p.setAttribute('transform', `translate(${(X - a).toFixed(1)} ${((1 - w.see) * 260).toFixed(0)})`); w.p.style.opacity = w.see > .99 ? '' : w.see.toFixed(3);
+      w.p.style.fill = w.heat < .01 ? '' : `rgb(255 ${Math.round(251 - 64 * w.heat)} ${Math.round(242 - 216 * w.heat)})`; w.half = (a + w.s) / 2; w.cx = X - w.half; X -= a + w.s + gap;
+    }); });
+    o.job = dt => {
+      let done = o.t >= o.end; if (!done) o.t += dt;
+      for (const w of words) {
+        const on = o.t >= w.at, lean = on ? Math.max(o.t < w.at + .24 ? 1 : 0, w.hot) : 0, goal = !on ? 0 : w.heavy ? 1 + .16 * w.hot : lean, aim = on ? w.L * (w.hot + push) : -.85 * w.L;
+        w.v += ((goal - w.b) * 210 - w.v * 19) * dt; w.b = Math.max(-.1, w.b + w.v * dt); if (on) { w.heat += (lean - w.heat) * (1 - Math.exp(-dt * (lean > w.heat ? 20 : 4))); w.see += (1 - w.see) * (1 - Math.exp(-dt * 13)); }
+        if (w.L) { w.sv += ((aim - w.s) * 84 - w.sv * 11.5) * dt; w.s = Math.max(-.9 * w.L, w.s + w.sv * dt); }
+        if (Math.abs(goal - w.b) < .004 && Math.abs(w.v) < .03 && Math.abs(lean - w.heat) < .012 && w.see > .985 && Math.abs(aim - w.s) < 1.2 && Math.abs(w.sv) < 6) { w.b = goal; w.v = w.sv = 0; w.heat = lean; w.see = 1; w.s = aim; } else done = false;
+      }
+      draw(); return !done;
+    };
+    o.say = () => { o.on = true; box.classList.add('in'); if (moving) { o.t = 0; words.forEach(w => { w.b = w.v = w.sv = w.see = w.hot = 0; w.heat = 1; w.s = -.85 * w.L; }); draw(); run(o.job); } svg.classList.add('on'); };
+    calm(); onMotion.push(() => { if (!moving) { calm(); draw(); } });
+    box.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse' || !moving || !o.on) return; const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+      rows.forEach(l => l.w.forEach(w => { const d = Math.hypot(Math.max(0, Math.abs(x - w.cx) - w.half + 240) / 1250, (y - l.y + 260) / 1150); w.hot = d < 1 ? Math.cos(d * Math.PI / 2) ** 2 : 0; })); run(o.job);
+    }, { passive: true });
+    box.addEventListener('pointerleave', () => { if (o.on && moving) { words.forEach(w => { w.hot = 0; }); run(o.job); } });
+    return o;
   });
-  const seeHead = new IntersectionObserver(es => es.forEach(e => {
-    const o = heads.find(x => x.h === e.target); o.vis = e.isIntersecting;
-    if (o.vis && !o.on && e.intersectionRatio > .3) { o.on = true; o.h.classList.add('in'); if (moving) { o.s = -.88 * o.L; o.lead = 1; bend(o); shine(o); setTimeout(() => run(o.job), 380); } }
+  const seeSlogan = new IntersectionObserver(es => es.forEach(e => {
+    const o = slogans.find(x => x.box === e.target); o.vis = e.isIntersecting; if (!o.vis || o.set || e.intersectionRatio < .3) return; o.set = true;
+    if (o.box !== role) return o.say(); if (root.classList.contains('flat')) { o.on = true; o.box.firstElementChild.nextElementSibling.classList.add('on'); } else setTimeout(o.say, moving ? Math.max(0, 1450 - performance.now()) : 0);
   }), { threshold: [0, .35] });
-  heads.forEach(o => seeHead.observe(o.h));
+  slogans.forEach(o => seeSlogan.observe(o.box));
+
+  // ---- الفيديو التعريفي: لقطة صامتة تدور، والضغط يشغّل الفيديو كاملاً بصوته
+  const intro = (() => {
+    const box = $('vid'), loop = $('vl'), v = $('vm'), seek = $('v-seek'), cl = box.classList, name = (id, t) => $(id).setAttribute('aria-label', t), mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, full = () => document.fullscreenElement === box;
+    let vis = false, ready = false, rest = 0, late = 0, sec = -1, drag = false, goal = null, keys = false; const LOW = v.getAttribute('src'); v.removeAttribute('controls'); v.removeAttribute('poster');
+    if ((innerWidth > 900 || (innerWidth > 700 && devicePixelRatio > 1.6)) && !light && !/3g/.test(net.effectiveType || '')) v.src = v.dataset.big;
+    const idle = () => { clearTimeout(rest); cl.remove('idle'); if (!v.paused) rest = setTimeout(() => { if (!drag && !v.paused) cl.add('idle'); }, 2600); };
+    const roll = () => { if (ready && vis && moving && !held && !cl.contains('go')) loop.play().catch(() => {}); else loop.pause(); };
+    const meter = () => { const d = v.duration || +seek.max; if (!drag) seek.value = v.currentTime; const t = +seek.value, s = Math.floor(t); seek.style.setProperty('--p', (t / d * 100).toFixed(2) + '%'); if (s !== sec) { sec = s; $('v-now').innerHTML = `<span class="nu">${digits(mmss(s))}</span>`; seek.setAttribute('aria-valuetext', `${mmss(s)} من ${mmss(d)}`); } };
+    const beat = () => { meter(); return !v.paused; };
+    const jump = t => { if (v.seeking) goal = t; else v.currentTime = t; idle(); };
+    const reset = () => { cl.remove('on', 'go', 'idle', 'wait', 'play'); roll(); };
+    const play = () => { cl.add('on'); if (v.error) v.load(); const s = v.src; lower(); v.play().catch(() => { if (!cl.contains('go') && v.src === s) reset(); }); };
+    // النت أبطأ من النسخة الكبيرة؟ يكمل من نفس الثانية بالنسخة الأخف
+    const lower = () => { clearTimeout(late); if (v.getAttribute('src') !== LOW) late = setTimeout(() => { if (v.readyState > 2 || !cl.contains('on') || (cl.contains('go') && v.paused)) return; const t = v.currentTime; v.src = LOW; v.currentTime = t; play(); }, 3200); };
+    const start = e => {
+      keys = !!e && !e.detail; if (!cl.contains('on') && !full()) { const r = box.getBoundingClientRect(); if (r.top < 10 || r.bottom > innerHeight - 96) scrollBy({ top: r.top + r.height / 2 - (innerHeight - 74) / 2, behavior: moving ? 'smooth' : 'auto' }); }
+      play(); if (navigator.mediaSession && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: 'عبدالرحمن الجندي', artist: 'الفيديو التعريفي', artwork: [{ src: new URL('video/intro.webp', location.href).href, sizes: '1600x900', type: 'image/webp' }] });
+    };
+    $$('[data-video]').forEach(b => { b.addEventListener('click', start); b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') v.preload = 'auto'; }); });
+    v.addEventListener('playing', () => { cl.remove('wait'); if (!cl.contains('go')) { cl.add('go'); setTimeout(roll, 500); if (keys) $('v-play').focus({ preventScroll: true }); } });
+    v.addEventListener('waiting', () => { if (!v.paused) { cl.add('wait'); lower(); } }); v.addEventListener('error', () => { if (v.getAttribute('src') !== LOW) { const t = v.currentTime; v.src = LOW; v.currentTime = t; if (cl.contains('on')) play(); } else reset(); }); v.addEventListener('canplay', () => cl.remove('wait'));
+    v.addEventListener('play', () => { cl.add('play'); name('v-play', 'إيقاف مؤقت'); idle(); run(beat); });
+    v.addEventListener('pause', () => { cl.remove('play', 'wait'); name('v-play', 'تشغيل'); idle(); meter(); });
+    v.addEventListener('ended', () => { reset(); v.currentTime = 0; if (full()) document.exitFullscreen(); });
+    v.addEventListener('seeked', () => { cl.remove('wait'); if (goal !== null) { const t = goal; goal = null; v.currentTime = t; } else if (v.paused) meter(); });
+    $('v-play').addEventListener('click', () => (v.paused ? play() : v.pause()));
+    $('v-mute').addEventListener('click', () => { v.muted = !v.muted; cl.toggle('quiet', v.muted); name('v-mute', v.muted ? 'تشغيل الصوت' : 'كتم الصوت'); });
+    $('v-full').addEventListener('click', () => { if (full()) document.exitFullscreen(); else if (box.requestFullscreen) box.requestFullscreen().then(() => { if (innerHeight > innerWidth && screen.orientation && screen.orientation.lock) return screen.orientation.lock('landscape'); }).catch(() => {}); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
+    document.addEventListener('fullscreenchange', () => name('v-full', full() ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'));
+    seek.addEventListener('pointerdown', () => { drag = true; }); seek.addEventListener('input', () => { jump(+seek.value); meter(); }); for (const n of ['pointerup', 'pointercancel', 'change']) seek.addEventListener(n, () => { drag = false; idle(); });
+    seek.addEventListener('keydown', e => { const k = { ArrowRight: 5, ArrowLeft: -5 }[e.key]; if (k) { e.preventDefault(); jump(clamp(v.currentTime + k, 0, (v.duration || 0) - .1)); } });
+    // ضغطة على الفيديو نفسه: توقف وتكمل. باللمس تظهر الأزرار أولاً
+    $('vf').addEventListener('click', e => { if (!cl.contains('on')) start(e); else if (cl.contains('go')) { if (e.pointerType === 'touch' && cl.contains('idle')) idle(); else if (v.paused) play(); else v.pause(); } });
+    box.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && cl.contains('go')) idle(); }, { passive: true }); box.addEventListener('focusin', idle);
+    // يفتح من كبسولة صغيرة كلما اقتربنا منه
+    const grow = () => { if (!moving) return box.style.removeProperty('--e'); const r = box.getBoundingClientRect(); if (r.top > innerHeight * 1.4 || r.bottom < -200) return; box.style.setProperty('--e', (1 - (1 - clamp((innerHeight - r.top) / Math.min(innerHeight * .82, r.height + 60))) ** 2.2).toFixed(4)); };
+    new IntersectionObserver(e => { vis = e[0].isIntersecting; if (!vis && cl.contains('go') && !full()) v.pause(); if (vis && !light && v.preload === 'none') v.preload = 'metadata'; roll(); }, { threshold: .12 }).observe(box); onMotion.push(() => { grow(); roll(); }); meter();
+    return { grow, hold: () => { if (held) v.pause(); roll(); }, warm: then => { if (still || light) return then(); let n = 0; const go = () => { if (!n++) then(); }; for (const x of ['canplaythrough', 'error']) loop.addEventListener(x, go, { once: true }); setTimeout(go, 5000); loop.preload = 'auto'; ready = true; roll(); } };
+  })();
 
   // ---- الريلز: حائط منحنٍ بلا نهاية
   const wall = (() => {
@@ -217,7 +287,7 @@
     return !calm;
   };
   const dockGo = () => { if (moving) run(dockJob); else { mx = null; hand = null; cell.forEach(c => { c.s = 1; c.v = 0; }); P.set = false; dockJob(0); } };
-  const mark = () => { const a = links.find(l => l.dataset.to === (bound || here)); links.forEach(l => { l.classList.toggle('on', l === a); if (l === a) l.setAttribute('aria-current', 'true'); else l.removeAttribute('aria-current'); }); dock.classList.toggle('at', !!a); dockGo(); };
+  const mark = () => { const a = links.find(l => l.offsetWidth && l.dataset.to === (bound || here)); links.forEach(l => { l.classList.toggle('on', l === a); if (l === a) l.setAttribute('aria-current', 'true'); else l.removeAttribute('aria-current'); }); dock.classList.toggle('at', !!a); dockGo(); };
   const free = () => { if (bound) { bound = ''; mark(); } };
   dock.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; if (hand && hand.moved) { e.preventDefault(); return; } bound = a.dataset.to || 'hero'; mark(); clearTimeout(boundT); boundT = setTimeout(free, 900); });
   dock.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || !moving) return; mx = px = e.clientX - dock.getBoundingClientRect().left; run(dockJob); }, { passive: true });
@@ -228,7 +298,7 @@
   dock.addEventListener('pointermove', e => { if (!hand || e.pointerId !== hand.id) return; if (!hand.moved && Math.abs(e.clientX - hand.x) < 9) return; hand.moved = true; mx = px = e.clientX - dock.getBoundingClientRect().left; hand.to = close(mx).el.dataset.to; dock.classList.add('at'); run(dockJob); });
   const drop1 = e => { if (!hand || e.pointerId !== hand.id) return; const { moved, to } = hand; mx = null; if (moved) { hand = null; if (to && e.type === 'pointerup') links.find(l => l.dataset.to === to).click(); else mark(); } else setTimeout(() => { hand = null; }, 0); };
   dock.addEventListener('pointerup', drop1); dock.addEventListener('pointercancel', drop1);
-  const glowOf = { reels: () => wall.act(), ads: () => ads.act(), podcast: () => 'pod-injector', films: () => 'omar', about: () => 'ecu-pro-v2' };
+  const glowOf = { intro: () => 'omar', reels: () => wall.act(), ads: () => ads.act(), podcast: () => 'pod-injector', films: () => 'omar', about: () => 'ecu-pro-v2' };
   const parts = $$('main > section, .foot'), inMid = new Set();
   const mid = new IntersectionObserver(es => { es.forEach(e => inMid[e.isIntersecting ? 'add' : 'delete'](e.target)); const s = parts.filter(p => inMid.has(p)).pop(), id = s ? s.id || 'foot' : here; if (id !== here) { here = id; mark(); if (glowOf[here]) tint(glowOf[here]()); } }, { rootMargin: '-50% 0px -49.9% 0px' });
   parts.forEach(s => mid.observe(s)); new ResizeObserver(() => { lay(); P.set = false; mark(); }).observe(dock); lay();
@@ -239,8 +309,8 @@
     const o = clamp(1 - p * 2.4); role.style.opacity = o; cta.style.opacity = o; cta.style.visibility = o ? '' : 'hidden';
     // آخر الواجهة يذوب في إضاءة الصفحة بدون خط فاصل
     const f = y / innerHeight, end = Math.max((hero.offsetHeight - innerHeight) / innerHeight, .7); stage.style.opacity = f > end - .13 ? clamp((end - f) / .13) : ''; root.classList.toggle('lit', f > end * .7);
-    if (waving && moving) swell(); if (cining && moving) grow(); read(); if (bound) { clearTimeout(boundT); boundT = setTimeout(free, 170); }
-    if (moving) { push += (clamp(Math.abs(y - sy) / dt / 3.2) * .85 - push) * .35; heads.forEach(h => { if (h.vis && h.on) run(h.job); }); clearTimeout(idle); idle = setTimeout(() => { push = 0; heads.forEach(h => { if (h.on) run(h.job); }); }, 90); }
+    if (waving && moving) swell(); if (cining && moving) grow(); intro.grow(); read(); if (bound) { clearTimeout(boundT); boundT = setTimeout(free, 170); }
+    if (moving) { push += (clamp(Math.abs(y - sy) / dt / 3.2) * .85 - push) * .35; slogans.forEach(o => { if (o.vis && o.on) run(o.job); }); clearTimeout(idle); idle = setTimeout(() => { push = 0; slogans.forEach(o => { if (o.on) run(o.job); }); }, 90); }
     sy = y; st = t;
   };
   addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll); onScroll(); swell();
@@ -275,7 +345,7 @@
   };
   const go = (i, now) => { if (leaving) return; const step = i - at; at = (i + list.length) % list.length; show(step, now); };
   const setAuto = on => { auto = on; $('lb-auto').setAttribute('aria-pressed', on); $('lb-auto').setAttribute('aria-label', on ? 'إيقاف التشغيل المتتابع' : 'تشغيل متتابع'); };
-  const hold = on => { held = on; if (on && early && early.src !== src(list[at])) { cut(early.p); early = null; } if (!on && kept) { kept.keep = false; kept = null; } shots.forEach(sync); ads.wake(); if (H) H.pause(on || !moving); if (seal) seal.pause(on || !moving); };
+  const hold = on => { held = on; if (on && early && early.src !== src(list[at])) { cut(early.p); early = null; } if (!on && kept) { kept.keep = false; kept = null; } shots.forEach(sync); ads.wake(); intro.hold(); if (H) H.pause(on || !moving); if (seal) seal.pause(on || !moving); };
 
   const box = el => el.querySelector('.scr') || el;
   const seen = el => { const r = el.getBoundingClientRect(), w = Math.min(r.right, innerWidth) - Math.max(r.left, 0), h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0); return r.width > 0 && w > r.width * .3 && h > r.height * .3; };
@@ -347,7 +417,7 @@
   // ---- لمسة iOS: الإزاز ينتفخ تحت الإصبع، ويتمدد ناحيته، ثم يرجع مكانه
   let pressed = null; const give = v => v / (1 + Math.abs(v) / 24);
   const spotOn = (el, e) => { const r = el.getBoundingClientRect(); el.style.setProperty('--px', (e.clientX - r.left).toFixed(0) + 'px'); el.style.setProperty('--py', (e.clientY - r.top).toFixed(0) + 'px'); };
-  $$('.cta,.rb.gl,.lb-n,.soc a').forEach(el => {
+  $$('.cta,.pbtn,.vp,.rb.gl,.lb-n,.soc a').forEach(el => {
     el.classList.add('t'); const k = el.classList.contains('lb-n') ? 1.025 : 1.07;
     el.addEventListener('pointermove', e => { if (!pressed) spotOn(el, e); }, { passive: true });
     el.addEventListener('pointerdown', e => { if (e.button || !moving) return; spotOn(el, e); pressed = { el, k, x: e.clientX, y: e.clientY }; el.classList.add('down'); el.style.scale = k; });
@@ -360,6 +430,7 @@
     const split = matchMedia('(hover:none)').matches ? 0 : .07;
     Glass.add(bar, { bevel: 30, power: 48, blur: 2.6, dim: .62, split });
     Glass.add($('lens'), { bevel: 46, power: 62, blur: 0, split: 0, light: 1 });
+    Glass.add($('vp'), { bevel: 44, power: 58, blur: 1.2, dim: .8, split }); Glass.add($('hud'), { bevel: 30, power: 44, blur: 2.4, dim: .64, split });
     Glass.add($('head').firstElementChild, { bevel: 15, power: 16, blur: 0, light: 1, split });
     for (const id of ['w-prev', 'w-next']) Glass.add($(id), { bevel: 29, power: 38, blur: 1, dim: .8, split });
     new MutationObserver(() => { if (lb.open && !lb.done) { lb.done = true; Glass.add(lb.querySelector('.lb-n'), { bevel: 32, power: 44, blur: 2.6, dim: .66, split }); Glass.add($('lb-x'), { bevel: 24, power: 30, blur: 1.4 }); } }).observe(lb, { attributes: true, attributeFilter: ['open'] });

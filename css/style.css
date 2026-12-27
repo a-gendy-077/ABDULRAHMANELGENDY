@@ -69,13 +69,13 @@ main{overflow-x:clip}
 .stage{position:sticky;top:0;height:100svh;overflow:hidden;background:var(--ink);container:stage/size}
 /* الزر والأسلوجن ثابتان فوق الشريط، والاسم يقف فوقهما مهما كان طول الشاشة */
 .stage>*{--up:9svh;--nm:25.5svh;--cb:calc(var(--dock) + 94px);--ch:70px;--rf:clamp(25px,2.05vw,40px);--rh:calc(var(--rf)*2.48);--tail:min(1.34vw,2.33svh);--nb:max(var(--nm),calc(var(--cb) + max(var(--ch),var(--rh)) + 10px + var(--tail)))}
-.ph{position:absolute;left:50%;top:calc(var(--up)*-1);height:100svh;width:auto;max-width:none;aspect-ratio:1920/1078;transform:translateX(-49.8%);-webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+.ph{position:absolute;left:50%;top:calc(var(--up)*-1);height:100svh;width:auto;max-width:none;aspect-ratio:2200/1235;transform:translateX(-49.8%);-webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
 .shade{position:absolute;inset:0;background:linear-gradient(180deg,#06040380,#06040300 16%,#06040300 42%,#060403f5 80%),linear-gradient(90deg,#06040390,#06040300 28% 72%,#06040390)}
 #gl{position:absolute;inset:0;width:100%;height:100%;opacity:0}
 .live #gl{opacity:1}
 .mk{position:absolute;top:clamp(20px,4.4svh,44px);right:var(--m);width:clamp(74px,7.6vw,118px)}.mk svg{display:block;width:100%;height:auto}
 .name{position:absolute;left:50%;bottom:var(--nb);width:min(91vw,158svh);transform:translateX(-50%);direction:ltr;line-height:0}
-.nm{display:block;width:100%;overflow:visible;fill:url(#gold) #FFC02E}.two{display:none}
+.nm{display:block;width:100%;overflow:visible;fill:url(#silver) #C3C8D1}.two{display:none}
 .js .nm{opacity:0;transition:opacity .5s}.js.flat .nm{opacity:1}
 .role{position:absolute;right:var(--m);bottom:calc(var(--cb) - 2px);line-height:0;font-size:var(--rf)}
 .cta{position:absolute;left:var(--m);bottom:var(--cb);height:var(--ch);padding:0 34px;display:flex;align-items:center;gap:15px;font-size:22px;line-height:1;color:#1C0F00;background:linear-gradient(180deg,#ffe28af2,#ffbe1feb 46%,#f79c08f0);box-shadow:0 30px 80px -16px #ff9d0a80,0 4px 12px #0007,inset 0 1px 1px #fffc,inset 0 -12px 20px -10px #fff0b38c}

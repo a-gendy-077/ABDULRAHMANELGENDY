@@ -80,13 +80,14 @@ vec3 pho(vec2 p,float l){return textureLod(uP,(p-uC.xy)/uC.zw,l).rgb;}
 // تعتيم أسفل الصورة وأطرافها حتى تذوب في لون الصفحة
 float shade(vec2 p){vec2 v=p/uR,u=(p-uC.xy)/uC.zw;float tall=step(uR.x,uR.y),k=smoothstep(mix(.40,.47,tall),mix(.745,.70,tall),v.y)*mix(.96,1.,tall);
   k=max(k,smoothstep(.30,.0,min(v.x,1.-v.x))*.55*smoothstep(1.,1.6,uR.x/uR.y));k=max(k,smoothstep(.09,.0,min(u.x,1.-u.x)));k=max(k,smoothstep(.93,1.,u.y));return max(k,smoothstep(.16,.0,v.y)*.5);}
-// نفس دهب العناوين: فاتح فوق، ومشبع في النص، وبرتقالي تحت
-vec3 gold(float v){v=clamp(v,0.,1.);vec3 a=mix(vec3(1.,.91,.62),vec3(1.,.77,.17),smoothstep(0.,.34,v));a=mix(a,vec3(1.,.66,.02),smoothstep(.28,.66,v));return mix(a,vec3(.80,.37,.0),smoothstep(.62,1.,v));}
+// فضة سائلة: أبيض لامع فوق، ورمادي بارد في النص، وعمق فولاذي تحت
+vec3 silver(float v){v=clamp(v,0.,1.);vec3 a=mix(vec3(1.),vec3(.86,.878,.905),smoothstep(0.,.34,v));a=mix(a,vec3(.53,.555,.60),smoothstep(.28,.66,v));return mix(a,vec3(.27,.295,.34),smoothstep(.62,1.,v));}
+float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 
 void main(){
   vec2 p=vec2(gl_FragCoord.x,uR.y-gl_FragCoord.y);
-  float sd=shade(p),aa=1.1/uE,e=max(1.,uE*.008);sd=clamp(sd+uD*(1.-sd),0.,1.);vec3 bg=mix(pho(p,0.),INK,sd);
+  float sd=shade(p),aa=1.1/uE,e=max(1.,uE*.020);sd=clamp(sd+uD*(1.-sd),0.,1.);vec3 bg=mix(pho(p,0.),INK,sd);
   // النقطة نفسها، ثم ظلها، ثم أربع نقاط حولها لاتجاه السطح: في لفّة واحدة حتى يتجهز البرنامج أسرع
   vec3 fl=vec3(0.);vec2 far=vec2(0.);vec4 nb=vec4(0.);
   for(int i=0;i<6;i++){vec4 m=vec4(equal(ivec4(i),ivec4(2,3,4,5)));vec3 s=fl3(p+vec2(m.y-m.x,m.w-m.z)*e-(i==1?vec2(.015,.085)*uE:vec2(0.)));if(i==0)fl=s;else if(i==1){far=s.xy;if(fl.x<-aa)break;}else nb+=m*s.x;}
@@ -104,19 +105,19 @@ void main(){
       acc+=k*mix(pho(q,1.4),INK,.35*sd);w+=k;}
     vec3 back=acc/w,room=textureLod(uP,vec2(.47,.50)+(p/uR-.5)*vec2(.62,0.)+n.xy*vec2(.20,.26),4.8).rgb;
     float li=uL[0].y;if(uN>1&&fl.z>.5)li=uL[1].y;
-    vec2 d=normalize(n.xy+1e-5);float lit=dot(n.xy,normalize(vec2(-.42,-1.)));vec3 g0=gold((p.y-li)/uE+.70);
-    // الاستوديو الذي ينعكس على السطح: لوح إضاءة فوق، وشريط يتحرك ببطء، وأرضية برتقالية
+    vec2 d=normalize(n.xy+1e-5);float lit=dot(n.xy,normalize(vec2(-.42,-1.)));vec3 g0=silver((p.y-li)/uE+.70);
+    // الاستوديو الذي ينعكس على السطح: لوح إضاءة فوق، وشريط يتحرك ببطء، وأرضية زرقاء من ضوء الصورة
     vec3 V=normalize(vec3((p-uR*vec2(.5,.62))/uR.x*vec2(1.15,.5),1.)),r=reflect(-V,n);float fr=pow(1.-max(dot(n,V),0.),3.),y=-r.y;
-    vec3 ev=vec3(1.,.97,.89)*smoothstep(.40,.62,y)*smoothstep(1.02,.82,y)*1.35+vec3(1.,.95,.82)*(smoothstep(.14,.05,abs(r.x-uS))+.45*smoothstep(.05,.02,abs(r.x-uS+.26)))*smoothstep(-.6,-.1,y)*1.2+vec3(1.,.55,.06)*smoothstep(-.25,-.75,y)*.8+vec3(.05,.03,.008);
-    // جسم العسل: ما خلفه يظهر من وسطه بلون الدهب، والدهب يتركز ناحية الحواف
-    float q1=dot(back*2.3+room*.8,vec3(.3,.59,.11));
-    vec3 amber=mix(vec3(.31,.155,.007),vec3(1.,.78,.26),smoothstep(0.,.78,q1))+back*vec3(.35,.23,.07);
-    vec3 body=mix(amber,g0,.07+smoothstep(.02,.55,rim)*.62)+vec3(1.,.63,.09)*pow(max(-lit,0.),1.3)*.95;
-    vec3 c=body*(1.-fr*.6)+ev*(vec3(.14,.12,.07)+vec3(.86,.88,.93)*fr);
+    vec3 ev=vec3(1.)*smoothstep(.40,.62,y)*smoothstep(1.02,.82,y)*1.35+vec3(.97,.985,1.)*(smoothstep(.14,.05,abs(r.x-uS))+.45*smoothstep(.05,.02,abs(r.x-uS+.26)))*smoothstep(-.6,-.1,y)*1.2+vec3(.34,.48,.80)*smoothstep(-.25,-.75,y)*.55+vec3(.03,.034,.042);
+    // جسم الفضة: ما خلفه يظهر من وسطه بلون هادي، والمعدن يتركز ناحية الحواف
+    float q1=lum(back*2.3+room*.8);
+    vec3 steel=mix(vec3(.30,.32,.355),vec3(.62,.645,.69),smoothstep(0.,2.0,q1))+mix(vec3(lum(back)),back,.30)*.16;
+    vec3 body=mix(steel,g0,.26+smoothstep(.02,.55,rim)*.62)+vec3(.86,.91,1.)*pow(max(-lit,0.),1.3)*.44;body*=mix(1.34,.70,clamp((p.y-li)/uE+.70,0.,1.));
+    vec3 c=body*(1.-fr*.6)+ev*(.20+.78*fr);
     vec3 L=normalize(vec3((uG-p)/uE,1.1)),H1=normalize(L+vec3(0.,0.,1.));
-    c+=vec3(1.,.97,.89)*pow(max(dot(n,H1),0.),90.)*exp(-dot(uG-p,uG-p)/(uE*uE*5.));
+    c+=vec3(1.)*pow(max(dot(n,H1),0.),90.)*exp(-dot(uG-p,uG-p)/(uE*uE*5.));
     float up=dot(d,normalize(vec2(-.45,-1.))),line=exp(-max(f,0.)*uE/(.5+uE*.0062));
-    c+=vec3(1.,.96,.84)*line*(.26+.9*pow(max(up,0.),1.5)+.52*pow(max(-up,0.),2.2));
+    c+=vec3(.97,.985,1.)*line*(.26+.9*pow(max(up,0.),1.5)+.52*pow(max(-up,0.),2.2));
     c=c/(1.+max(vec3(0.),c-.86)*.48);
     col=mix(bg,c,cov*uV);
   }

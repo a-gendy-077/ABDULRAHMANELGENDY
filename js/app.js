@@ -123,30 +123,32 @@
     if ((innerWidth > 900 || (innerWidth > 700 && devicePixelRatio > 1.6)) && !light && !/3g/.test(net.effectiveType || '')) v.src = v.dataset.big;
     const idle = () => { clearTimeout(rest); cl.remove('idle'); if (!v.paused) rest = setTimeout(() => { if (!drag && !v.paused) cl.add('idle'); }, 2600); };
     const roll = () => { if (ready && vis && moving && !held && !cl.contains('go')) loop.play().catch(() => {}); else loop.pause(); };
-    const meter = () => { const d = v.duration || +seek.max; if (!drag) seek.value = v.currentTime; const t = +seek.value, s = Math.floor(t); seek.style.setProperty('--p', (t / d * 100).toFixed(2) + '%'); if (s !== sec) { sec = s; $('v-now').innerHTML = `<span class="nu">${digits(mmss(s))}</span>`; seek.setAttribute('aria-valuetext', `${mmss(s)} من ${mmss(d)}`); } };
+    // القفزة الأخيرة هي المقصودة: العلامة تقف عندها، ولا ننتظر ما قبلها حتى يحمّل
+    const at = () => (goal === null ? v.currentTime : goal), land = () => { if (goal === null) return; const t = goal; goal = null; v.currentTime = t; };
+    const meter = () => { const d = v.duration || +seek.max; if (!drag) seek.value = at(); const t = +seek.value, s = Math.floor(t); seek.style.setProperty('--p', (t / d * 100).toFixed(2) + '%'); if (s !== sec) { sec = s; $('v-now').innerHTML = `<span class="nu">${digits(mmss(s))}</span>`; seek.setAttribute('aria-valuetext', `${mmss(s)} من ${mmss(d)}`); } };
     const beat = () => { meter(); return !v.paused; };
     const jump = t => { if (v.seeking) goal = t; else v.currentTime = t; idle(); };
-    const reset = () => { cl.remove('on', 'go', 'idle', 'wait', 'play'); roll(); };
+    const reset = () => { goal = null; cl.remove('on', 'go', 'idle', 'wait', 'play'); roll(); };
     const play = () => { cl.add('on'); if (v.error) v.load(); const s = v.src; lower(); v.play().catch(() => { if (!cl.contains('go') && v.src === s) reset(); }); };
     // النت أبطأ من النسخة الكبيرة؟ يكمل من نفس الثانية بالنسخة الأخف
-    const lower = () => { clearTimeout(late); if (v.getAttribute('src') !== LOW) late = setTimeout(() => { if (v.readyState > 2 || !cl.contains('on') || (cl.contains('go') && v.paused)) return; const t = v.currentTime; v.src = LOW; v.currentTime = t; play(); }, 3200); };
+    const lower = () => { clearTimeout(late); if (v.getAttribute('src') !== LOW) late = setTimeout(() => { if (v.readyState > 2 || !cl.contains('on') || (cl.contains('go') && v.paused)) return; const t = at(); goal = null; v.src = LOW; v.currentTime = t; play(); }, 3200); };
     const start = e => {
       keys = !!e && !e.detail; if (!cl.contains('on') && !full()) { const r = box.getBoundingClientRect(); if (r.top < 10 || r.bottom > innerHeight - 96) scrollBy({ top: r.top + r.height / 2 - (innerHeight - 74) / 2, behavior: moving ? 'smooth' : 'auto' }); }
       play(); if (navigator.mediaSession && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: 'عبدالرحمن الجندي', artist: 'الفيديو التعريفي', artwork: [{ src: new URL('video/intro.webp', location.href).href, sizes: '1600x900', type: 'image/webp' }] });
     };
     $$('[data-video]').forEach(b => { b.addEventListener('click', start); b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') v.preload = 'auto'; }); });
     v.addEventListener('playing', () => { cl.remove('wait'); if (!cl.contains('go')) { cl.add('go'); setTimeout(roll, 500); if (keys) $('v-play').focus({ preventScroll: true }); } });
-    v.addEventListener('waiting', () => { if (!v.paused) { cl.add('wait'); lower(); } }); v.addEventListener('error', () => { if (v.getAttribute('src') !== LOW) { const t = v.currentTime; v.src = LOW; v.currentTime = t; if (cl.contains('on')) play(); } else reset(); }); v.addEventListener('canplay', () => cl.remove('wait'));
+    v.addEventListener('waiting', () => { if (!v.paused) { cl.add('wait'); lower(); } }); v.addEventListener('error', () => { if (v.getAttribute('src') !== LOW) { const t = at(); goal = null; v.src = LOW; v.currentTime = t; if (cl.contains('on')) play(); } else reset(); }); v.addEventListener('canplay', () => cl.remove('wait'));
     v.addEventListener('play', () => { cl.add('play'); name('v-play', 'إيقاف مؤقت'); idle(); run(beat); });
     v.addEventListener('pause', () => { cl.remove('play', 'wait'); name('v-play', 'تشغيل'); idle(); meter(); });
     v.addEventListener('ended', () => { reset(); v.currentTime = 0; if (full()) document.exitFullscreen(); });
-    v.addEventListener('seeked', () => { cl.remove('wait'); if (goal !== null) { const t = goal; goal = null; v.currentTime = t; } else if (v.paused) meter(); });
+    v.addEventListener('seeked', () => { cl.remove('wait'); if (goal !== null) land(); else if (v.paused) meter(); });
     $('v-play').addEventListener('click', () => (v.paused ? play() : v.pause()));
     $('v-mute').addEventListener('click', () => { v.muted = !v.muted; cl.toggle('quiet', v.muted); name('v-mute', v.muted ? 'تشغيل الصوت' : 'كتم الصوت'); });
     $('v-full').addEventListener('click', () => { if (full()) document.exitFullscreen(); else if (box.requestFullscreen) box.requestFullscreen().then(() => { if (innerHeight > innerWidth && screen.orientation && screen.orientation.lock) return screen.orientation.lock('landscape'); }).catch(() => {}); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
     document.addEventListener('fullscreenchange', () => name('v-full', full() ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'));
-    seek.addEventListener('pointerdown', () => { drag = true; }); seek.addEventListener('input', () => { jump(+seek.value); meter(); }); for (const n of ['pointerup', 'pointercancel', 'change']) seek.addEventListener(n, () => { drag = false; idle(); });
-    seek.addEventListener('keydown', e => { const k = { ArrowRight: 5, ArrowLeft: -5 }[e.key]; if (k) { e.preventDefault(); jump(clamp(v.currentTime + k, 0, (v.duration || 0) - .1)); } });
+    seek.addEventListener('pointerdown', () => { drag = true; }); seek.addEventListener('input', () => { jump(+seek.value); meter(); }); for (const n of ['pointerup', 'pointercancel', 'change']) seek.addEventListener(n, () => { drag = false; land(); idle(); });
+    seek.addEventListener('keydown', e => { const k = { ArrowRight: 5, ArrowLeft: -5 }[e.key]; if (k) { e.preventDefault(); jump(clamp(at() + k, 0, (v.duration || +seek.max) - .1)); } });
     // ضغطة على الفيديو نفسه: توقف وتكمل. باللمس تظهر الأزرار أولاً
     $('vf').addEventListener('click', e => { if (!cl.contains('on')) start(e); else if (cl.contains('go')) { if (e.pointerType === 'touch' && cl.contains('idle')) idle(); else if (v.paused) play(); else v.pause(); } });
     box.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && cl.contains('go')) idle(); }, { passive: true }); box.addEventListener('focusin', idle);

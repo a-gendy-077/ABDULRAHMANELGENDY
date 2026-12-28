@@ -295,11 +295,11 @@
   foot.addEventListener('pointerleave', e => { if (seal) seal.point(e.clientX, e.clientY, false); });
 
   // ---- الشريط السفلي: الخانات تكبر تحت الماوس وتزيح جيرانها، والكبسولة تسيل من قسم لقسم
-  const dock = $('dock'), bar = dock.querySelector('.bar'), drop = dock.querySelector('.drop'), links = $$('[data-to]', dock), cells = $$('a,button', dock);
+  const dock = $('dock'), bar = dock.querySelector('.bar'), drop = dock.querySelector('.drop'), links = $$('[data-to]', dock), folds = $$('[data-to],.ask', dock), cells = $$('a,button', dock);
   let here = '', bound = '', boundT = 0, cell = [], order = [], dockW = 1, mx = null, px = 0, hand = null; const P = { x: 0, w: 0, vx: 0, vw: 0, up: 0, set: false };
   // الجزيرة: مفتوحة في أول الصفحة، وتلمّ نفسها مع النزول. الماوس أو اللمس يفتحها
   const phone = matchMedia('(max-width:1020px)'); let small = false, wide = false, mt = 0, ot = 0;
-  const size = () => { dock.classList.add('sizing'); const c = dock.className; dock.classList.remove('mini', 'open'); links.forEach(l => { l.style.transition = 'none'; l.style.removeProperty('--lw'); }); const w = links.map(l => l.offsetWidth + 1); links.forEach((l, i) => l.style.setProperty('--lw', w[i] + 'px')); dock.className = c; void dock.offsetWidth; links.forEach(l => { l.style.transition = ''; }); dock.classList.remove('sizing'); };
+  const size = () => { dock.classList.add('sizing'); const c = dock.className; dock.classList.remove('mini', 'open'); folds.forEach(l => { l.style.transition = 'none'; l.style.removeProperty('--lw'); }); const w = folds.map(l => l.offsetWidth + 1); folds.forEach((l, i) => l.style.setProperty('--lw', w[i] + 'px')); dock.className = c; void dock.offsetWidth; folds.forEach(l => { l.style.transition = ''; }); dock.classList.remove('sizing'); };
   const shape = () => {
     const mini = (small || phone.matches) && !wide, sheet = wide && phone.matches; if (dock.classList.contains('mini') === mini && dock.classList.contains('open') === sheet) return;
     const a = bar.getBoundingClientRect(); dock.classList.add('morph'); clearTimeout(mt); mt = setTimeout(() => dock.classList.remove('morph'), 900); mx = null; hand = null; cells.forEach((c, i) => { c.style.transform = ''; c.style.setProperty('--i', i); }); bar.style.transform = '';
@@ -459,10 +459,28 @@
   const fromHash = () => { const m = location.hash.match(/^#v-([\w-]+)$/), w = m && W[m[1]]; if (w) { const l = group(w.sec); open(l, l.indexOf(w), false); } return !!w; };
   addEventListener('popstate', () => { if (!fromHash() && lb.open) { pushed = false; shut(); } });
 
+  // ---- تواصل: كرة ضوء فيها اللوجو تطلع في مكانها من تحت، والنغمة تشتغل، وحواف الشاشة تنوّر
+  const call = $('call');
+  if (call && window.Call && call.showModal) {
+    const orb = $('orb'), dim = $('ck'), glow = Call.glow($('edge')), ball = Call.ball($('ball')); let src0 = null, back1 = false, bye = false; call.classList.toggle('plain', !glow.ok); orb.classList.toggle('dull', !ball.ok);
+    const beat = () => { glow.beat(); ball.beat(); if (moving) orb.animate({ scale: [1, 1.045, 1] }, { duration: 1200, easing: 'cubic-bezier(.45,0,.25,1)' }); };
+    const enter = b => {
+      if (call.open) return; src0 = b; bye = false; Call.chime(true); hold(true); const gap = innerWidth - document.body.offsetWidth; root.classList.add('lock'); if (gap > 0) { root.style.setProperty('--gap', gap + 'px'); root.classList.add('full'); } call.classList.remove('shut'); call.showModal(); history.pushState(null, '', '#contact'); back1 = true; orb.focus({ preventScroll: true }); glow.on(!moving); ball.on(!moving);
+      if (!moving) return; dim.animate({ opacity: [0, 1] }, { duration: 520, easing: 'ease-out' });
+      orb.animate({ transform: ['translateY(38%) scale(.4)', 'none'], filter: ['blur(16px)', 'blur(0)'] }, { duration: 1150, easing: SP }); orb.animate({ opacity: [0, 1] }, { duration: 260, easing: 'ease-out' });
+    };
+    const leave = () => { if (!call.open || bye) return; bye = true; Call.chime(false); glow.off(); const end = () => { if (call.open) call.close(); }; if (!moving) return end(); call.classList.add('shut'); dim.animate({ opacity: [1, 0] }, { duration: 420, easing: 'ease-in-out', fill: 'forwards' }).finished.then(end, end); orb.animate({ transform: ['none', 'translateY(26%) scale(.55)'], filter: ['blur(0)', 'blur(14px)'], opacity: [1, 0] }, { duration: 340, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }); };
+    call.addEventListener('close', () => { root.classList.remove('full'); glow.off(); ball.off(); [dim, orb].forEach(e => e.getAnimations().forEach(a => a.cancel())); call.classList.remove('shut'); root.classList.remove('lock'); hold(false); bye = false; if (src0) src0.focus({ preventScroll: true }); if (back1) { back1 = false; history.back(); } });
+    call.addEventListener('cancel', e => { e.preventDefault(); leave(); }); call.addEventListener('click', e => { if (!e.target.closest('a,button')) leave(); }); $('cx').addEventListener('click', leave);
+    orb.addEventListener('click', () => { Call.chime(true); beat(); });
+    addEventListener('popstate', () => { if (call.open) { back1 = false; leave(); } });
+    $$('[data-ask]').forEach(a => a.addEventListener('click', e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); if (dock.contains(a)) unfold(false); enter(a); }));
+  }
+
   // ---- لمسة iOS: الإزاز ينتفخ تحت الإصبع، ويتمدد ناحيته، ثم يرجع مكانه
   let pressed = null; const give = v => v / (1 + Math.abs(v) / 24);
   const spotOn = (el, e) => { const r = el.getBoundingClientRect(); el.style.setProperty('--px', (e.clientX - r.left).toFixed(0) + 'px'); el.style.setProperty('--py', (e.clientY - r.top).toFixed(0) + 'px'); };
-  $$('.cta,.pbtn,.vp,.rb.gl,.lb-n,.soc a').forEach(el => {
+  $$('.cta,.pbtn,.vp,.rb.gl,.lb-n,.soc a,.orb,.ways a').forEach(el => {
     el.classList.add('t'); const k = el.classList.contains('lb-n') ? 1.025 : 1.07;
     el.addEventListener('pointermove', e => { if (!pressed) spotOn(el, e); }, { passive: true });
     el.addEventListener('pointerdown', e => { if (e.button || !moving) return; spotOn(el, e); pressed = { el, k, x: e.clientX, y: e.clientY }; el.classList.add('down'); el.style.scale = k; });
@@ -476,6 +494,7 @@
     Glass.add(bar, { bevel: 30, power: 48, blur: 2.6, dim: .62, split });
     Glass.add($('lens'), { bevel: 46, power: 62, blur: 0, split: 0, light: 1 });
     
+    if (call) new MutationObserver(() => { if (call.open && !call.done) { call.done = true; $$('.ways a').forEach(a => Glass.add(a, { bevel: 26, power: 32, blur: 1.6, dim: .7, split })); } }).observe(call, { attributes: true, attributeFilter: ['open'] });
     Glass.add($('head').firstElementChild, { bevel: 15, power: 16, blur: 0, light: 1, split });
     for (const id of ['w-prev', 'w-next']) Glass.add($(id), { bevel: 29, power: 38, blur: 1, dim: .8, split });
     new MutationObserver(() => { if (lb.open && !lb.done) { lb.done = true; Glass.add(lb.querySelector('.lb-n'), { bevel: 32, power: 44, blur: 2.6, dim: .66, split }); Glass.add($('lb-x'), { bevel: 24, power: 30, blur: 1.4 }); } }).observe(lb, { attributes: true, attributeFilter: ['open'] });
